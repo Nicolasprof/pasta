@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Processos Web - Gerenciador</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel para traduzir o código React -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        .stamp {
+            transform: rotate(-15deg);
+            mask-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><rect x="0" y="0" width="100%" height="100%" fill="black" rx="10" ry="10"/></svg>');
+            -webkit-mask-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><rect x="0" y="0" width="100%" height="100%" fill="black" rx="10" ry="10"/></svg>');
+        }
+        @keyframes wiggle {
+            0%, 100% { transform: rotate(45deg); }
+            50% { transform: rotate(55deg); }
+        }
+    </style>
+</head>
+<body class="bg-slate-100">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // Importando do ambiente global
+        const { useState, useRef, useEffect } = React;
+
+        // --- ÍCONES INLINE (Substituindo dependência externa quebrada) ---
+        const IconBase = ({ children, size = 24, className = "" }) => (
+            <svg 
+                xmlns="http://www.w3.org/2000/svg" 
+                width={size} 
+                height={size} 
+                viewBox="0 0 24 24" 
+                fill="none" 
+                stroke="currentColor" 
+                strokeWidth="2" 
+                strokeLinecap="round" 
+                strokeLinejoin="round" 
+                className={className}
+            >
+                {children}
+            </svg>
+        );
+
+        const Briefcase = (props) => <IconBase {...props}><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></IconBase>;
+        const Upload = (props) => <IconBase {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></IconBase>;
+        const Folder = (props) => <IconBase {...props}><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></IconBase>;
+        const CheckCircle = (props) => <IconBase {...props}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></IconBase>;
+        const Play = (props) => <IconBase {...props}><polygon points="6 3 20 12 6 21 6 3"/></IconBase>;
+        const DollarSign = (props) => <IconBase {...props}><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></IconBase>;
+        const Download = (props) => <IconBase {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></IconBase>;
+        const FileJson = (props) => <IconBase {...props}><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 12a1 1 0 0 0-1 1v1a1 1 0 0 1-1 1 1 1 0 0 1 1 1v1a1 1 0 0 0 1 1"/><path d="M14 18a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1 1 1 0 0 1-1-1v-1a1 1 0 0 0-1-1"/></IconBase>;
+        const Trash2 = (props) => <IconBase {...props}><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></IconBase>;
+        // Ícones adicionais usados no layout
+        const User = (props) => <IconBase {...props}><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></IconBase>;
+        const Banknote = (props) => <IconBase {...props}><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></IconBase>;
+        const FileText = (props) => <IconBase {...props}><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 13H8"/><path d="M16 13h-2"/><path d="M10 17H8"/><path d="M16 17h-2"/></IconBase>;
+        const Monitor = (props) => <IconBase {...props}><rect width="20" height="14" x="2" y="3" rx="2" ry="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></IconBase>;
+
+        // --- Componentes Visuais (Bonecos e Animações) ---
+
+        const WorkingAvatar = ({ onFinish }) => {
+            return (
+                <div className="relative flex flex-col items-center justify-center h-32 w-full animate-in fade-in zoom-in duration-300">
+                    {/* Botão de OK Flutuante */}
+                    <button 
+                        onClick={(e) => { e.stopPropagation(); onFinish(); }}
+                        className="absolute -top-2 z-20 bg-green-500 hover:bg-green-600 text-white font-bold py-1 px-3 rounded-full shadow-lg border-2 border-white animate-bounce flex items-center gap-1 transition-transform hover:scale-110"
+                    >
+                        <CheckCircle size={16} /> OK
+                    </button>
+
+                    {/* Cenário do Boneco */}
+                    <div className="relative">
+                        {/* Cabeça */}
+                        <div className="w-12 h-12 bg-blue-500 rounded-full mx-auto relative z-10 animate-pulse">
+                            <div className="absolute top-3 right-3 w-3 h-3 bg-white rounded-full opacity-50"></div>
+                        </div>
+                        {/* Corpo e Braços (Simulando digitação) */}
+                        <div className="w-16 h-10 bg-blue-600 rounded-t-2xl mx-auto -mt-2 z-0 relative">
+                            <div className="absolute -left-4 top-4 w-4 h-12 bg-blue-600 rounded-full rotate-45 origin-top animate-[wiggle_1s_ease-in-out_infinite]"></div>
+                            <div className="absolute -right-4 top-4 w-4 h-12 bg-blue-600 rounded-full -rotate-45 origin-top animate-[wiggle_1s_ease-in-out_infinite_reverse]"></div>
+                        </div>
+                        
+                        {/* Computador */}
+                        <div className="absolute top-10 left-1/2 -translate-x-1/2 flex flex-col items-center">
+                            <div className="w-20 h-14 bg-gray-800 rounded-lg border-4 border-gray-300 flex items-center justify-center overflow-hidden">
+                                <div className="text-[8px] text-green-400 font-mono leading-none p-1">
+                                010101<br/>CODE..
+                                </div>
+                            </div>
+                            <div className="w-24 h-3 bg-gray-300 rounded-b-lg shadow-md"></div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const FileAvatar = ({ count }) => {
+            const avatars = Array.from({ length: count });
+
+            return (
+                <div className="flex flex-wrap gap-1 mt-2 mb-2 p-2 bg-slate-50 rounded-lg border border-slate-200 min-h-[40px] max-h-[200px] overflow-y-auto custom-scrollbar">
+                    {avatars.map((_, i) => (
+                        <div key={i} className="flex flex-col items-center animate-in fade-in duration-300">
+                            <div className="w-3 h-3 bg-indigo-400 rounded-full"></div>
+                            <div className="w-4 h-4 bg-indigo-500 rounded-t-lg -mt-1"></div>
+                        </div>
+                    ))}
+                    {count === 0 && <span className="text-xs text-gray-400 italic">Pasta vazia</span>}
+                </div>
+            );
+        };
+
+        // --- Componente Principal ---
+
+        function App() {
+            const [folders, setFolders] = useState([]);
+            const fileInputRef = useRef(null);
+            const jsonInputRef = useRef(null);
+
+            // --- LOCAL STORAGE ---
+            useEffect(() => {
+                const savedData = localStorage.getItem('app-processos-web');
+                if (savedData) {
+                    try {
+                        setFolders(JSON.parse(savedData));
+                    } catch (error) {
+                        console.error("Erro ao carregar do localStorage:", error);
+                    }
+                }
+            }, []);
+
+            useEffect(() => {
+                localStorage.setItem('app-processos-web', JSON.stringify(folders));
+            }, [folders]);
+
+            // --- EXPORTAR E IMPORTAR JSON ---
+            const handleDownloadJson = () => {
+                const dataStr = JSON.stringify(folders, null, 2);
+                const blob = new Blob([dataStr], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `backup_processos_${new Date().toLocaleDateString().replace(/\//g, '-')}.json`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            };
+
+            const handleUploadJson = (event) => {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const json = JSON.parse(e.target.result);
+                        if (Array.isArray(json)) {
+                            if (window.confirm("Isso irá substituir os dados atuais pelos do backup. Deseja continuar?")) {
+                                setFolders(json);
+                            }
+                        } else {
+                            alert("Arquivo inválido. O formato JSON não corresponde ao esperado.");
+                        }
+                    } catch (error) {
+                        alert("Erro ao ler o arquivo JSON.");
+                    }
+                };
+                reader.readAsText(file);
+                event.target.value = ''; 
+            };
+
+            const handleClearAll = () => {
+                if (window.confirm("Tem certeza que deseja apagar TUDO? Essa ação não pode ser desfeita.")) {
+                    setFolders([]);
+                }
+            };
+
+            // --- Lógica Principal ---
+
+            const handleFolderUpload = (event) => {
+                const files = event.target.files;
+                if (!files || files.length === 0) return;
+
+                const folderMap = {};
+
+                Array.from(files).forEach(file => {
+                    const pathParts = file.webkitRelativePath.split('/');
+                    const parentFolder = pathParts.length > 1 ? pathParts[pathParts.length - 2] : "Raiz";
+
+                    if (!folderMap[parentFolder]) {
+                        folderMap[parentFolder] = 0;
+                    }
+                    folderMap[parentFolder]++;
+                });
+
+                const newFolders = Object.keys(folderMap).map((name) => ({
+                    id: Math.random().toString(36).substr(2, 9),
+                    name: name,
+                    fileCount: folderMap[name],
+                    assignedTo: '',
+                    status: 'pending', 
+                    isPaid: false, 
+                }));
+
+                setFolders(prev => [...prev, ...newFolders]);
+                event.target.value = '';
+            };
+
+            const handleAssign = (id, name) => {
+                setFolders(folders.map(f => f.id === id ? { ...f, assignedTo: name } : f));
+            };
+
+            const handleStartWork = (id) => {
+                setFolders(folders.map(f => f.id === id ? { ...f, status: 'working' } : f));
+            };
+
+            const handleFinishWork = (id) => {
+                setFolders(folders.map(f => {
+                    if (f.id === id) {
+                        return { ...f, status: 'done' };
+                    }
+                    return f;
+                }));
+            };
+
+            const handleTogglePaid = (id) => {
+                setFolders(folders.map(f => {
+                    if (f.id === id) {
+                        return { ...f, isPaid: !f.isPaid };
+                    }
+                    return f;
+                }));
+            };
+
+            const handleDelete = (id) => {
+                setFolders(prev => prev.filter(f => f.id !== id));
+            }
+
+            const pendingCount = folders.filter(f => f.status === 'pending').length;
+            const workingCount = folders.filter(f => f.status === 'working').length;
+            const doneCount = folders.filter(f => f.status === 'done').length;
+            
+            const totalToPay = folders.reduce((acc, folder) => {
+                if (folder.status === 'done' && !folder.isPaid) {
+                    return acc + folder.fileCount; 
+                }
+                return acc;
+            }, 0);
+
+            const totalPaid = folders.reduce((acc, folder) => {
+                if (folder.status === 'done' && folder.isPaid) {
+                    return acc + folder.fileCount;
+                }
+                return acc;
+            }, 0);
+
+            return (
+                <div className="min-h-screen font-sans text-slate-800 pb-20">
+                    {/* Header Fixo e Alinhado */}
+                    <header className="bg-white shadow-md sticky top-0 z-50">
+                        <div className="max-w-7xl mx-auto px-4 py-3">
+                            <div className="flex flex-col lg:flex-row items-center gap-4 lg:gap-0">
+                                
+                                {/* Esquerda: Logo */}
+                                <div className="flex items-center gap-3 flex-1 justify-center lg:justify-start w-full lg:w-auto">
+                                    <div className="bg-blue-600 p-2 rounded-lg text-white">
+                                        <Briefcase size={24} />
+                                    </div>
+                                    <div>
+                                        <h1 className="text-xl font-bold text-slate-800 leading-tight">Processos Web</h1>
+                                        <p className="text-xs text-slate-500">Sistema de Produção</p>
+                                    </div>
+                                </div>
+
+                                {/* Centro: Estatísticas */}
+                                <div className="flex gap-4 sm:gap-8 text-sm font-medium justify-center flex-none w-full lg:w-auto border-y lg:border-none py-2 lg:py-0 border-slate-100">
+                                    <div className="flex flex-col items-center">
+                                        <span className="text-[10px] uppercase tracking-wider text-slate-400">Pendentes</span>
+                                        <span className="text-lg font-bold text-orange-500 leading-none">{pendingCount}</span>
+                                    </div>
+                                    <div className="w-px h-8 bg-slate-200 hidden sm:block"></div>
+                                    <div className="flex flex-col items-center">
+                                        <span className="text-[10px] uppercase tracking-wider text-slate-400">Em Progresso</span>
+                                        <span className="text-lg font-bold text-blue-500 leading-none">{workingCount}</span>
+                                    </div>
+                                    <div className="w-px h-8 bg-slate-200 hidden sm:block"></div>
+                                    <div className="flex flex-col items-center">
+                                        <span className="text-[10px] uppercase tracking-wider text-slate-400">Concluídos</span>
+                                        <span className="text-lg font-bold text-green-500 leading-none">{doneCount}</span>
+                                    </div>
+                                </div>
+
+                                {/* Direita: Financeiro */}
+                                <div className="flex flex-col sm:flex-row items-center gap-4 flex-1 justify-center lg:justify-end w-full lg:w-auto">
+                                    <div className="flex flex-col items-center sm:items-end">
+                                        <span className="text-[10px] text-slate-400 uppercase font-bold">Total Já Pago</span>
+                                        <span className="text-sm font-bold text-slate-400 line-through decoration-slate-300">
+                                            {totalPaid.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                        </span>
+                                    </div>
+                                    <div className="bg-green-100 px-4 py-2 rounded-xl border border-green-200 flex items-center gap-3 shadow-sm">
+                                        <div className="bg-green-500 rounded-full p-1 text-white">
+                                            <DollarSign size={16} />
+                                        </div>
+                                        <div className="flex flex-col leading-none">
+                                            <span className="text-green-800 text-[10px] uppercase font-bold tracking-wider">A Pagar</span>
+                                            <span className="text-xl font-bold text-green-700">
+                                            {totalToPay.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+                        
+                        {/* Barra de Ferramentas de Dados */}
+                        <div className="bg-slate-50 border-b border-slate-200 py-2">
+                            <div className="max-w-7xl mx-auto px-4 flex justify-end gap-3 text-sm">
+                                <button 
+                                onClick={handleDownloadJson}
+                                className="flex items-center gap-2 text-slate-600 hover:text-blue-600 px-3 py-1 rounded hover:bg-white border border-transparent hover:border-slate-200 transition-all"
+                                title="Baixar Backup dos Dados"
+                                >
+                                <Download size={14} />
+                                <span>Salvar Backup (JSON)</span>
+                                </button>
+
+                                <button 
+                                onClick={() => jsonInputRef.current.click()}
+                                className="flex items-center gap-2 text-slate-600 hover:text-blue-600 px-3 py-1 rounded hover:bg-white border border-transparent hover:border-slate-200 transition-all"
+                                title="Carregar Backup de Dados"
+                                >
+                                <FileJson size={14} />
+                                <span>Restaurar Backup</span>
+                                </button>
+                                {/* Input Invisível para Upload JSON */}
+                                <input 
+                                type="file" 
+                                accept=".json" 
+                                ref={jsonInputRef} 
+                                onChange={handleUploadJson} 
+                                className="hidden" 
+                                />
+                                
+                                <div className="w-px h-6 bg-slate-300 mx-2"></div>
+
+                                <button 
+                                onClick={handleClearAll}
+                                className="flex items-center gap-2 text-slate-400 hover:text-red-500 px-3 py-1 rounded hover:bg-red-50 border border-transparent hover:border-red-100 transition-all"
+                                title="Apagar todos os dados"
+                                >
+                                <Trash2 size={14} />
+                                <span>Limpar Tudo</span>
+                                </button>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Upload Area */}
+                    <div className="max-w-7xl mx-auto px-4 mt-8">
+                        <div 
+                            onClick={() => fileInputRef.current.click()}
+                            className="border-2 border-dashed border-slate-300 rounded-xl bg-white p-8 text-center cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition-all group"
+                        >
+                            <div className="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
+                                <Upload size={32} />
+                            </div>
+                            <h3 className="text-lg font-semibold text-slate-700">Carregar Novas Pastas</h3>
+                            <p className="text-slate-500 text-sm mt-1">Clique para selecionar pastas. O valor será calculado por <strong>quantidade de arquivos</strong>.</p>
+                            <input 
+                                type="file" 
+                                ref={fileInputRef} 
+                                onChange={handleFolderUpload} 
+                                className="hidden" 
+                                webkitdirectory="" 
+                                directory="" 
+                                multiple 
+                            />
+                        </div>
+                    </div>
+
+                    {/* Grid de Processos */}
+                    <div className="max-w-7xl mx-auto px-4 mt-8">
+                        {folders.length === 0 ? (
+                            <div className="text-center py-20 opacity-50">
+                                <Folder size={64} className="mx-auto mb-4 text-slate-300" />
+                                <p className="text-xl text-slate-400">Nenhum processo iniciado.</p>
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                                {folders.map((folder) => (
+                                    <div 
+                                        key={folder.id} 
+                                        className={`
+                                            relative bg-white rounded-2xl p-5 shadow-sm border-2 transition-all duration-300 overflow-hidden
+                                            ${folder.status === 'done' 
+                                                ? (folder.isPaid ? 'border-slate-200 bg-slate-50 opacity-75' : 'border-green-400 bg-green-50 shadow-md transform hover:-translate-y-1') 
+                                                : 'border-white hover:border-blue-200 hover:shadow-md'}
+                                        `}
+                                    >
+                                        {/* Carimbo de PAGO */}
+                                        {folder.isPaid && (
+                                            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none">
+                                                <div className="border-4 border-slate-300 text-slate-300 font-black text-5xl uppercase p-2 rounded-lg stamp opacity-50 rotate-[-25deg]">
+                                                    PAGO
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Cabeçalho do Card */}
+                                        <div className="flex justify-between items-start mb-3 relative z-10">
+                                            <div className="flex items-center gap-2 overflow-hidden">
+                                                <div className={`p-2 rounded-lg ${folder.status === 'done' ? 'bg-green-100 text-green-600' : 'bg-slate-100 text-slate-600'}`}>
+                                                    {folder.status === 'done' ? <CheckCircle size={20}/> : <Folder size={20} />}
+                                                </div>
+                                                <h3 className="font-bold text-slate-700 truncate max-w-[150px]" title={folder.name}>
+                                                    {folder.name}
+                                                </h3>
+                                            </div>
+                                            <button onClick={() => handleDelete(folder.id)} className="text-slate-300 hover:text-red-400 transition-colors">
+                                                &times;
+                                            </button>
+                                        </div>
+
+                                        {/* Área de Visualização de Conteúdo */}
+                                        <div className="mb-4 relative z-10">
+                                            <div className="flex justify-between text-xs text-slate-500 mb-1 px-1">
+                                                <span>Conteúdo ({folder.fileCount} itens)</span>
+                                                <span className="font-bold text-green-600">
+                                                    {(folder.fileCount * 1).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                                </span>
+                                            </div>
+                                            <FileAvatar count={folder.fileCount} />
+                                        </div>
+
+                                        <hr className="border-slate-100 my-4" />
+
+                                        {/* Área de Ação */}
+                                        <div className="space-y-3 min-h-[140px] flex flex-col justify-end relative z-10">
+                                            
+                                            {folder.status === 'pending' && (
+                                                <div className="animate-in fade-in slide-in-from-bottom-2">
+                                                    <label className="text-xs font-semibold text-slate-500 mb-1 block">Atribuir Responsável:</label>
+                                                    <div className="flex gap-2">
+                                                        <input 
+                                                            type="text" 
+                                                            placeholder="Nome..." 
+                                                            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                            value={folder.assignedTo}
+                                                            onChange={(e) => handleAssign(folder.id, e.target.value)}
+                                                        />
+                                                        <button 
+                                                            onClick={() => handleStartWork(folder.id)}
+                                                            disabled={!folder.assignedTo}
+                                                            className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-3 rounded-lg flex items-center"
+                                                        >
+                                                            <Play size={16} fill="currentColor" />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                            {folder.status === 'working' && (
+                                                <div className="flex flex-col items-center">
+                                                    <div className="text-xs font-bold text-blue-600 mb-2 animate-pulse uppercase tracking-widest">
+                                                        {folder.assignedTo} trabalhando...
+                                                    </div>
+                                                    <WorkingAvatar onFinish={() => handleFinishWork(folder.id)} />
+                                                </div>
+                                            )}
+
+                                            {folder.status === 'done' && (
+                                                <div className="flex flex-col items-center justify-center animate-in zoom-in duration-300 gap-3">
+                                                    <div className="text-center">
+                                                        <p className="text-xs text-slate-500 mb-1">Total a receber por {folder.assignedTo}:</p>
+                                                        <p className={`text-2xl font-black ${folder.isPaid ? 'text-slate-400' : 'text-green-600'}`}>
+                                                        R$ {folder.fileCount},00
+                                                        </p>
+                                                    </div>
+
+                                                    {/* Botão de Pagamento (Nota de Dólar) */}
+                                                    <button
+                                                        onClick={() => handleTogglePaid(folder.id)}
+                                                        className={`
+                                                        relative group w-full py-3 rounded-lg shadow-sm border-2 transition-all duration-200
+                                                        flex items-center justify-center gap-2 overflow-hidden
+                                                        ${folder.isPaid 
+                                                            ? 'bg-slate-100 border-slate-300 text-slate-400 hover:bg-slate-200' 
+                                                            : 'bg-green-500 border-green-600 text-white hover:bg-green-600 hover:scale-[1.02] hover:shadow-lg'}
+                                                        `}
+                                                    >
+                                                        {/* Textura de Fundo do Dinheiro */}
+                                                        <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/black-scales.png')]"></div>
+                                                        
+                                                        {folder.isPaid ? (
+                                                        <>
+                                                            <span className="font-bold text-sm">DESFAZER PAGAMENTO</span>
+                                                        </>
+                                                        ) : (
+                                                        <>
+                                                            <div className="border-2 border-white/50 rounded-full p-0.5">
+                                                            <DollarSign size={16} />
+                                                            </div>
+                                                            <span className="font-bold tracking-wider">PAGAR AGORA</span>
+                                                            <div className="border-2 border-white/50 rounded-full p-0.5">
+                                                            <DollarSign size={16} />
+                                                            </div>
+                                                        </>
+                                                        )}
+                                                    </button>
+                                                </div>
+                                            )}
+
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
